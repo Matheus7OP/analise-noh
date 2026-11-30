@@ -65,15 +65,24 @@ export interface DashboardAnalytics {
   largestExpense: Transaction | null;
 }
 
-export function isMultiMonthPeriod(period: string): boolean {
-  return period === 'ALL' || period.startsWith('YEAR:');
+export function isMultiMonthPeriod(period: string, customMonths: string[] = []): boolean {
+  if (period === 'ALL' || period.startsWith('YEAR:')) return true;
+  if (period === 'CUSTOM') return customMonths.length !== 1;
+  return false;
 }
 
-export function matchesPeriod(monthKey: string, period: string): boolean {
+export function matchesPeriod(
+  monthKey: string,
+  period: string,
+  customMonths: string[] = []
+): boolean {
   if (period === 'ALL') return true;
   if (period.startsWith('YEAR:')) {
     const year = period.slice(5);
     return monthKey.startsWith(`${year}-`);
+  }
+  if (period === 'CUSTOM') {
+    return customMonths.includes(monthKey);
   }
   return monthKey === period;
 }
@@ -81,7 +90,8 @@ export function matchesPeriod(monthKey: string, period: string): boolean {
 export function computeDashboardAnalytics(params: {
   transactions: Transaction[];
   caixinhas: Caixinha[];
-  selectedMonth: string; // 'ALL' | 'YEAR:YYYY' | 'YYYY-MM'
+  selectedMonth: string; // 'ALL' | 'YEAR:YYYY' | 'YYYY-MM' | 'CUSTOM'
+  customMonths?: string[];
   selectedCaixinhaId: string; // 'ALL' or caixinha.id
   selectedInitiator: string; // 'ALL' or initiator
   includeInternalTransfers: boolean;
@@ -90,12 +100,13 @@ export function computeDashboardAnalytics(params: {
     transactions,
     caixinhas,
     selectedMonth,
+    customMonths = [],
     selectedCaixinhaId,
     selectedInitiator,
     includeInternalTransfers,
   } = params;
 
-  const isMultiMonth = isMultiMonthPeriod(selectedMonth);
+  const isMultiMonth = isMultiMonthPeriod(selectedMonth, customMonths);
   const caixinhaMap = new Map(caixinhas.map((c) => [c.id, c]));
 
   const availableMonths = Array.from(new Set(transactions.map((t) => t.monthKey))).sort((a, b) =>
@@ -107,7 +118,7 @@ export function computeDashboardAnalytics(params: {
   const availableInitiators = Array.from(new Set(transactions.map((t) => t.initiator))).sort();
 
   const matchesScope = (t: Transaction, ignoreCaixinha = false, ignoreMonth = false) => {
-    if (!ignoreMonth && !matchesPeriod(t.monthKey, selectedMonth)) return false;
+    if (!ignoreMonth && !matchesPeriod(t.monthKey, selectedMonth, customMonths)) return false;
     if (!ignoreCaixinha && selectedCaixinhaId !== 'ALL' && t.caixinhaId !== selectedCaixinhaId)
       return false;
     if (selectedInitiator !== 'ALL' && t.initiator !== selectedInitiator) return false;
@@ -186,9 +197,13 @@ export function computeDashboardAnalytics(params: {
     };
   });
 
-  // Monthly evolution (if a specific year is selected, filter evolution to that year; otherwise show all months)
+  // Monthly evolution (if a specific year or custom months are selected, filter evolution to match)
   const allMonthKeysAsc = [...availableMonths]
-    .filter((mk) => !selectedMonth.startsWith('YEAR:') || matchesPeriod(mk, selectedMonth))
+    .filter(
+      (mk) =>
+        (!selectedMonth.startsWith('YEAR:') && selectedMonth !== 'CUSTOM') ||
+        matchesPeriod(mk, selectedMonth, customMonths)
+    )
     .sort((a, b) => a.localeCompare(b));
   const expensesForEvolution = transactions.filter(
     (t) => matchesScope(t, false, true) && isCountableExpense(t)

@@ -3,6 +3,7 @@ import {
   Download,
   Filter,
   RotateCcw,
+  Sliders,
   SlidersHorizontal,
   Sparkles,
   Upload,
@@ -12,6 +13,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { CaixinhasGrid } from './components/CaixinhasGrid';
 import { ChartsSection } from './components/ChartsSection';
+import { CustomPeriodPopover } from './components/CustomPeriodPopover';
 import { ImportModal } from './components/ImportModal';
 import { KpiCards } from './components/KpiCards';
 import { LimitsModal } from './components/LimitsModal';
@@ -37,6 +39,10 @@ export function App() {
   const [isLoaded, setIsLoaded] = useState(false);
 
   const [selectedMonth, setSelectedMonth] = useState<string>('ALL');
+  const [customYear, setCustomYear] = useState<string>(() => String(new Date().getFullYear()));
+  const [customMonths, setCustomMonths] = useState<string[]>([]);
+  const [isCustomPopoverOpen, setIsCustomPopoverOpen] = useState(false);
+
   const [selectedCaixinhaId, setSelectedCaixinhaId] = useState<string>('ALL');
   const [selectedInitiator, setSelectedInitiator] = useState<string>('ALL');
 
@@ -63,6 +69,7 @@ export function App() {
         transactions,
         caixinhas,
         selectedMonth,
+        customMonths,
         selectedCaixinhaId,
         selectedInitiator,
         includeInternalTransfers: settings.includeInternalTransfers,
@@ -71,6 +78,7 @@ export function App() {
       transactions,
       caixinhas,
       selectedMonth,
+      customMonths,
       selectedCaixinhaId,
       selectedInitiator,
       settings.includeInternalTransfers,
@@ -317,31 +325,82 @@ export function App() {
                   <Calendar className="h-3.5 w-3.5" />
                   <span>Período:</span>
                 </div>
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-slate-900 focus:outline-none"
-                >
-                  <option value="ALL">Todo o histórico (Média Mensal)</option>
-                  {analytics.availableYears.length > 0 && (
-                    <optgroup label="Por Ano (Média Mensal)">
-                      {analytics.availableYears.map((yr) => (
-                        <option key={`YEAR:${yr}`} value={`YEAR:${yr}`}>
-                          Ano {yr} (Média Mensal)
-                        </option>
-                      ))}
-                    </optgroup>
+                <div className="relative flex items-center gap-1.5">
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSelectedMonth(val);
+                      if (val === 'CUSTOM') {
+                        const targetYear =
+                          analytics.availableYears[0] ?? String(new Date().getFullYear());
+                        setCustomYear(targetYear);
+                        if (customMonths.length === 0) {
+                          setCustomMonths(
+                            analytics.availableMonths.filter((m) =>
+                              m.startsWith(`${targetYear}-`)
+                            )
+                          );
+                        }
+                        setIsCustomPopoverOpen(true);
+                      } else {
+                        setIsCustomPopoverOpen(false);
+                      }
+                    }}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-slate-900 focus:outline-none"
+                  >
+                    <option value="ALL">Todo o histórico (Média Mensal)</option>
+                    {analytics.availableYears.length > 0 && (
+                      <optgroup label="Por Ano (Média Mensal)">
+                        {analytics.availableYears.map((yr) => (
+                          <option key={`YEAR:${yr}`} value={`YEAR:${yr}`}>
+                            Ano {yr} (Média Mensal)
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    {analytics.availableMonths.length > 0 && (
+                      <optgroup label="Por Mês">
+                        {analytics.availableMonths.map((mk) => (
+                          <option key={mk} value={mk}>
+                            {formatMonthFull(mk)}
+                          </option>
+                        ))}
+                      </optgroup>
+                    )}
+                    <option value="CUSTOM">Personalizado...</option>
+                  </select>
+
+                  {selectedMonth === 'CUSTOM' && (
+                    <button
+                      type="button"
+                      onClick={() => setIsCustomPopoverOpen((o) => !o)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-900 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+                    >
+                      <Sliders className="h-3 w-3" />
+                      <span>
+                        {customYear} ({customMonths.length}{' '}
+                        {customMonths.length === 1 ? 'mês' : 'meses'})
+                      </span>
+                    </button>
                   )}
-                  {analytics.availableMonths.length > 0 && (
-                    <optgroup label="Por Mês">
-                      {analytics.availableMonths.map((mk) => (
-                        <option key={mk} value={mk}>
-                          {formatMonthFull(mk)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
+
+                  <CustomPeriodPopover
+                    isOpen={selectedMonth === 'CUSTOM' && isCustomPopoverOpen}
+                    onClose={() => setIsCustomPopoverOpen(false)}
+                    availableYears={analytics.availableYears}
+                    availableMonths={analytics.availableMonths}
+                    customYear={customYear}
+                    customMonths={customMonths}
+                    onChangeYear={(yr) => {
+                      setCustomYear(yr);
+                      setCustomMonths(
+                        analytics.availableMonths.filter((m) => m.startsWith(`${yr}-`))
+                      );
+                    }}
+                    onChangeMonths={setCustomMonths}
+                  />
+                </div>
 
                 <div className="ml-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
                   <Filter className="h-3.5 w-3.5" />
