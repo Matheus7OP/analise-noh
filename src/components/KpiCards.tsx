@@ -17,10 +17,9 @@ interface KpiCardsProps {
 
 export function KpiCards({
   analytics,
-  selectedMonth,
   includeInternalTransfers,
 }: KpiCardsProps) {
-  const isAllMonths = selectedMonth === 'ALL';
+  const isAllMonths = analytics.isMultiMonth;
   const referenceSpend = isAllMonths ? analytics.monthlyAverageSpend : analytics.totalPeriodSpend;
   const budget = analytics.totalBudget;
   const diff = budget - referenceSpend;

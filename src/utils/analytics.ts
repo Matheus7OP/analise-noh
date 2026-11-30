@@ -46,7 +46,9 @@ export interface DailyPacePoint {
 
 export interface DashboardAnalytics {
   availableMonths: string[];
+  availableYears: string[];
   availableInitiators: string[];
+  isMultiMonth: boolean;
   filteredExpenses: Transaction[];
   filteredEntradas: Transaction[];
   internalTransfersInPeriod: Transaction[];
@@ -63,10 +65,23 @@ export interface DashboardAnalytics {
   largestExpense: Transaction | null;
 }
 
+export function isMultiMonthPeriod(period: string): boolean {
+  return period === 'ALL' || period.startsWith('YEAR:');
+}
+
+export function matchesPeriod(monthKey: string, period: string): boolean {
+  if (period === 'ALL') return true;
+  if (period.startsWith('YEAR:')) {
+    const year = period.slice(5);
+    return monthKey.startsWith(`${year}-`);
+  }
+  return monthKey === period;
+}
+
 export function computeDashboardAnalytics(params: {
   transactions: Transaction[];
   caixinhas: Caixinha[];
-  selectedMonth: string; // 'ALL' or 'YYYY-MM'
+  selectedMonth: string; // 'ALL' | 'YEAR:YYYY' | 'YYYY-MM'
   selectedCaixinhaId: string; // 'ALL' or caixinha.id
   selectedInitiator: string; // 'ALL' or initiator
   includeInternalTransfers: boolean;
@@ -80,15 +95,19 @@ export function computeDashboardAnalytics(params: {
     includeInternalTransfers,
   } = params;
 
+  const isMultiMonth = isMultiMonthPeriod(selectedMonth);
   const caixinhaMap = new Map(caixinhas.map((c) => [c.id, c]));
 
   const availableMonths = Array.from(new Set(transactions.map((t) => t.monthKey))).sort((a, b) =>
     b.localeCompare(a)
   );
+  const availableYears = Array.from(
+    new Set(availableMonths.map((mk) => mk.slice(0, 4)))
+  ).sort((a, b) => b.localeCompare(a));
   const availableInitiators = Array.from(new Set(transactions.map((t) => t.initiator))).sort();
 
   const matchesScope = (t: Transaction, ignoreCaixinha = false, ignoreMonth = false) => {
-    if (!ignoreMonth && selectedMonth !== 'ALL' && t.monthKey !== selectedMonth) return false;
+    if (!ignoreMonth && !matchesPeriod(t.monthKey, selectedMonth)) return false;
     if (!ignoreCaixinha && selectedCaixinhaId !== 'ALL' && t.caixinhaId !== selectedCaixinhaId)
       return false;
     if (selectedInitiator !== 'ALL' && t.initiator !== selectedInitiator) return false;
@@ -110,7 +129,7 @@ export function computeDashboardAnalytics(params: {
   const totalEntradas = filteredEntradas.reduce((acc, t) => acc + t.absAmount, 0);
 
   const activeMonthsSet = new Set(filteredExpenses.map((t) => t.monthKey));
-  const activeMonthsCount = selectedMonth === 'ALL' ? Math.max(activeMonthsSet.size, 1) : 1;
+  const activeMonthsCount = isMultiMonth ? Math.max(activeMonthsSet.size, 1) : 1;
   const monthlyAverageSpend = totalPeriodSpend / activeMonthsCount;
 
   const relevantCaixinhas =
@@ -129,9 +148,9 @@ export function computeDashboardAnalytics(params: {
     const txs = expensesForCaixinhaCards.filter((t) => t.caixinhaId === caixinha.id);
     const periodTotal = txs.reduce((acc, t) => acc + t.absAmount, 0);
     const monthsWithData = new Set(txs.map((t) => t.monthKey)).size;
-    const divisor = selectedMonth === 'ALL' ? Math.max(monthsWithData, 1) : 1;
+    const divisor = isMultiMonth ? Math.max(monthsWithData, 1) : 1;
     const monthlyAverage = periodTotal / divisor;
-    const referenceSpend = selectedMonth === 'ALL' ? monthlyAverage : periodTotal;
+    const referenceSpend = isMultiMonth ? monthlyAverage : periodTotal;
     const diffToLimit = caixinha.limit - referenceSpend;
     const percentUsed = caixinha.limit > 0 ? (referenceSpend / caixinha.limit) * 100 : 0;
 
@@ -167,8 +186,10 @@ export function computeDashboardAnalytics(params: {
     };
   });
 
-  // Monthly evolution (ignores selectedMonth so user always sees multi-month trend)
-  const allMonthKeysAsc = [...availableMonths].sort((a, b) => a.localeCompare(b));
+  // Monthly evolution (if a specific year is selected, filter evolution to that year; otherwise show all months)
+  const allMonthKeysAsc = [...availableMonths]
+    .filter((mk) => !selectedMonth.startsWith('YEAR:') || matchesPeriod(mk, selectedMonth))
+    .sort((a, b) => a.localeCompare(b));
   const expensesForEvolution = transactions.filter(
     (t) => matchesScope(t, false, true) && isCountableExpense(t)
   );
@@ -241,7 +262,7 @@ export function computeDashboardAnalytics(params: {
 
   // Daily cumulative pace (meaningful when a single month is selected)
   const dailyPace: DailyPacePoint[] = [];
-  if (selectedMonth !== 'ALL') {
+  if (!isMultiMonth) {
     const [yr, mo] = selectedMonth.split('-').map(Number);
     const daysInMonth = new Date(yr, mo, 0).getDate();
     const byDay = new Map<number, number>();
@@ -265,7 +286,9 @@ export function computeDashboardAnalytics(params: {
 
   return {
     availableMonths,
+    availableYears,
     availableInitiators,
+    isMultiMonth,
     filteredExpenses,
     filteredEntradas,
     internalTransfersInPeriod,

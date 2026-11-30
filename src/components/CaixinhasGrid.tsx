@@ -5,7 +5,7 @@ import { formatBRL } from '../utils/formatters';
 
 interface CaixinhasGridProps {
   metrics: CaixinhaMetric[];
-  selectedMonth: string;
+  isMultiMonth: boolean;
   selectedCaixinhaId: string;
   onSelectCaixinha: (id: string) => void;
   onUpdateLimit: (id: string, newLimit: number) => void;
@@ -13,7 +13,7 @@ interface CaixinhasGridProps {
 
 export function CaixinhasGrid({
   metrics,
-  selectedMonth,
+  isMultiMonth,
   selectedCaixinhaId,
   onSelectCaixinha,
   onUpdateLimit,
@@ -21,7 +21,7 @@ export function CaixinhasGrid({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftLimit, setDraftLimit] = useState<string>('');
 
-  const isAllMonths = selectedMonth === 'ALL';
+  const isAllMonths = isMultiMonth;
 
   const startEdit = (e: React.MouseEvent, id: string, currentLimit: number) => {
     e.stopPropagation();

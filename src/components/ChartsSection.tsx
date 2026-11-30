@@ -26,14 +26,13 @@ interface ChartsSectionProps {
 export function ChartsSection({
   analytics,
   caixinhas,
-  selectedMonth,
 }: ChartsSectionProps) {
   const [trendTab, setTrendTab] = useState<'monthly' | 'daily'>(
-    selectedMonth === 'ALL' ? 'monthly' : 'daily'
+    analytics.isMultiMonth ? 'monthly' : 'daily'
   );
 
   // Sync tab sensibly when month switches
-  const showDailyOption = selectedMonth !== 'ALL' && analytics.dailyPace.length > 0;
+  const showDailyOption = !analytics.isMultiMonth && analytics.dailyPace.length > 0;
   const activeTrendTab = trendTab === 'daily' && !showDailyOption ? 'monthly' : trendTab;
 
   const comparisonData = analytics.caixinhaMetrics.map((m) => ({
@@ -51,7 +50,7 @@ export function ChartsSection({
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-900">
-              {selectedMonth === 'ALL'
+              {analytics.isMultiMonth
                 ? 'Média Mensal vs Meta por Caixinha'
                 : 'Gasto vs Meta por Caixinha'}
             </h3>

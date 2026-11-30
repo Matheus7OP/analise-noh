@@ -322,12 +322,25 @@ export function App() {
                   onChange={(e) => setSelectedMonth(e.target.value)}
                   className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-slate-900 focus:outline-none"
                 >
-                  <option value="ALL">Todos os meses (Média Mensal)</option>
-                  {analytics.availableMonths.map((mk) => (
-                    <option key={mk} value={mk}>
-                      {formatMonthFull(mk)}
-                    </option>
-                  ))}
+                  <option value="ALL">Todo o histórico (Média Mensal)</option>
+                  {analytics.availableYears.length > 0 && (
+                    <optgroup label="Por Ano (Média Mensal)">
+                      {analytics.availableYears.map((yr) => (
+                        <option key={`YEAR:${yr}`} value={`YEAR:${yr}`}>
+                          Ano {yr} (Média Mensal)
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {analytics.availableMonths.length > 0 && (
+                    <optgroup label="Por Mês">
+                      {analytics.availableMonths.map((mk) => (
+                        <option key={mk} value={mk}>
+                          {formatMonthFull(mk)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
                 </select>
 
                 <div className="ml-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
@@ -384,7 +397,7 @@ export function App() {
 
             <CaixinhasGrid
               metrics={analytics.caixinhaMetrics}
-              selectedMonth={selectedMonth}
+              isMultiMonth={analytics.isMultiMonth}
               selectedCaixinhaId={selectedCaixinhaId}
               onSelectCaixinha={setSelectedCaixinhaId}
               onUpdateLimit={handleUpdateLimit}
